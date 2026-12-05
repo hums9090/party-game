@@ -1,4 +1,4 @@
-// Phase 2: lobby, question setup, and synchronized game start.
+// Final version: lobby, questions, answers, voting and scoring.
 const $ = id => document.getElementById(id);
 const TYPES = {text:'📝 نص', image:'📷 صورة', both:'✨ نص أو صورة'};
 const MAX_QUESTIONS = 50;
@@ -9,6 +9,8 @@ let players = [], packs = null, packLoading = false, mode = 'packs', selectedPac
 let customQuestions = [], editIndex = -1, activeQuestionKey = null;
 let activeQuestion = null, answerMode = 'text', selectedImage = null, previewUrl = null, uploadedPath = null;
 let ownSubmitted = false, answerBusy = false, progress = null, revealedSignature = null;
+let voteProgress = null, heartbeatAt = 0;
+const ROOM_SESSION = 'yalla-room-v4';
 const IMAGE_BUCKET = 'yalla-answers';
 const IMAGE_TYPES = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
 
@@ -34,6 +36,7 @@ function setBusy(value) {
     $('leaveRoom').disabled = value;
     updateStartButton();
     updateAnswerButton();
+    $('closeVoting').disabled=value; $('playAgain').disabled=value;
 }
 async function createGuestSession() {
     const {data, error} = await supabaseClient.auth.getSession();
@@ -70,11 +73,22 @@ async function enterRoom(joining) {
         if (error) throw error;
         currentRoom = {id:data.room_id,code:data.room_code,game_status:'waiting',current_question:0};
         currentPlayer = {id:data.player_id,user_id:user.id,nickname};
+        rememberRoom();
         openLobby();
         status();
         await refreshRoom();
     } catch (error) { report(error, joining ? 'تعذر الانضمام' : 'تعذر إنشاء الغرفة'); }
     finally {setBusy(false);}
+}
+function rememberRoom(){try{sessionStorage.setItem(ROOM_SESSION,JSON.stringify({room:currentRoom,player:currentPlayer}));}catch{}}
+async function restoreRoom(){
+    let saved;try{saved=JSON.parse(sessionStorage.getItem(ROOM_SESSION)||'null');}catch{return;}
+    if(!saved?.room?.id||!saved?.player?.id)return;
+    try{
+        const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;
+        if(data.session?.user.id!==saved.player.user_id){sessionStorage.removeItem(ROOM_SESSION);return;}
+        currentRoom=saved.room;currentPlayer=saved.player;$('nickname').value=currentPlayer.nickname;openLobby();await refreshRoom();
+    }catch(error){report(error,'تعذر استعادة الغرفة');}
 }
 function openLobby() {
     $('homePage').hidden = true;
@@ -112,9 +126,11 @@ async function refreshRoom() {
     refreshing=true;
     const id = currentRoom.id;
     try {
+        if(Date.now()-heartbeatAt>60000){heartbeatAt=Date.now(); const beat=await supabaseClient.rpc('game_heartbeat',{p_room_id:id});if(beat.error){heartbeatAt=0;console.warn(beat.error);}}
+        if(currentRoom?.id!==id)return;
         const [r,p] = await Promise.all([
             supabaseClient.from('rooms').select('id,code,host_id,game_status,current_question').eq('id',id).maybeSingle(),
-            supabaseClient.from('players').select('id,nickname,is_host,joined_at').eq('room_id',id).order('joined_at',{ascending:true})
+            supabaseClient.from('players').select('id,nickname,is_host,joined_at,score,last_seen').eq('room_id',id).order('joined_at',{ascending:true})
         ]);
         if (currentRoom?.id !== id) return;
         if (r.error) throw r.error;
@@ -124,14 +140,17 @@ async function refreshRoom() {
         }
         currentRoom = r.data;players=p.data;
         renderPlayers();
+        renderLeaderboard();
         const waiting = currentRoom.game_status==='waiting';
         $('hostSetup').hidden = !waiting || !isHost();
         $('guestWaiting').hidden = !waiting || isHost();
         $('gamePage').hidden = waiting;
-        $('lobbyTitle').textContent = waiting ? 'غرفة اللعب' : 'اللعبة بدأت!';
-        $('hostMessage').textContent = waiting ? (isHost()?'أنت المضيف، جهّز الأسئلة وابدأ لما تكونوا جاهزين.':'أهلاً '+currentPlayer.nickname+'! استنّى المضيف يبدأ.') : 'كل اللاعبين بيشوفوا نفس السؤال.';
+        $('lobbyTitle').textContent = waiting ? 'غرفة اللعب' : currentRoom.game_status==='finished'?'نتائج اللعبة':'اللعبة بدأت!';
+        $('hostMessage').textContent = waiting ? (isHost()?'أنت المضيف، جهّز الأسئلة وابدأ لما تكونوا جاهزين.':'أهلاً '+currentPlayer.nickname+'! استنّى المضيف يبدأ.') : currentRoom.game_status==='finished'?'شكراً لكل اللي لعبوا معنا!':'كل اللاعبين بيشوفوا نفس السؤال.';
         if (waiting && isHost() && packs===null && !packLoading) loadPacks();
         if (!waiting) await renderGame(id);
+        else if(activeQuestionKey!==null){resetRound();activeQuestionKey=null;}
+        rememberRoom();
         updateStartButton();
     } catch (error) {if(currentRoom?.id===id) report(error,'تعذر تحديث الغرفة');}
     finally {refreshing=false;if(refreshAgain){refreshAgain=false;if(currentRoom) refreshRoom();}}
@@ -144,6 +163,7 @@ function renderPlayers() {
         const li=element('li');
         li.append(element('span',Array.from(player.nickname.trim())[0]||'؟','avatar'),element('span',player.nickname,'player-name'));
         const tags=[];if(player.is_host) tags.push('👑 المضيف');if(player.id===currentPlayer.id)tags.push('أنت');
+        if(player.last_seen && Date.now()-Date.parse(player.last_seen)>180000)tags.push('غير متصل مؤخراً');
         if(tags.length) li.append(element('span',tags.join(' · '),'player-tag'));
         fragment.append(li);
     });
@@ -267,11 +287,24 @@ async function chooseImage(file){
     $('answerPreview').src=candidate;$('imageName').textContent=`${file.name} · ${(file.size/1024).toFixed(0)} KB`;
     $('imageDrop').hidden=true;$('imagePreviewPanel').hidden=false;answerError();updateAnswerButton();
 }
+function rankedPlayers(){return [...players].sort((a,b)=>(b.score||0)-(a.score||0)||String(a.joined_at||'').localeCompare(String(b.joined_at||''))||a.id.localeCompare(b.id));}
+function renderRanking(target){
+    const sorted=rankedPlayers();let rank=0,previous=null;
+    $(target).replaceChildren(...sorted.map((p,i)=>{const score=p.score||0;if(score!==previous)rank=i+1;previous=score;
+        const li=element('li',undefined,'rank-row');li.append(element('span',rank===1?'👑':String(rank),'rank-number'),element('span',p.nickname+(p.id===currentPlayer?.id?' (أنت)':''),'rank-name'),element('strong',String(score),'rank-score'));return li;}));
+}
+function renderLeaderboard(){ $('leaderboardPanel').hidden=!currentRoom||['waiting','finished'].includes(currentRoom.game_status);if(!$('leaderboardPanel').hidden)renderRanking('leaderboard'); }
+function renderFinal(){
+    const sorted=rankedPlayers(), top=sorted[0]?.score||0, winners=sorted.filter(p=>(p.score||0)===top);
+    $('winnerNames').textContent=top===0?'الجمعة كانت حلوة!':winners.length>1?'تعادل! '+winners.map(p=>p.nickname).join('، '):'الفائز: '+winners[0].nickname;
+    $('winnerDetails').textContent=top===0?'ما في أصوات مسجلة — شكراً لكل اللي لعبوا.':`${top} نقطة · ${winners.length>1?'مبروك للفائزين!':'مبروك!'}`;
+    renderRanking('finalRanking');$('playAgain').hidden=!isHost();$('replayHint').textContent=isHost()?'ابدأ لعبة جديدة بنفس الغرفة والأصحاب.':'استنّى المضيف إذا بدكم تلعبوا مرة ثانية.';
+}
 function resetRound(){
-    activeQuestion=null;ownSubmitted=false;progress=null;revealedSignature=null;
+    activeQuestion=null;ownSubmitted=false;progress=null;voteProgress=null;revealedSignature=null;
     clearImage();$('answerText').value='';$('answerCharCount').textContent='0 / 2000';answerError();
     $('revealedAnswers').replaceChildren();
-    for(const id of ['answerForm','answerProgress','submittedPanel','revealedPanel','finishedPanel','roundControls','revealAnswers','nextQuestion'])$(id).hidden=true;
+    for(const id of ['answerForm','answerProgress','submittedPanel','revealedPanel','finishedPanel','roundControls','revealAnswers','closeVoting','nextQuestion'])$(id).hidden=true;
 }
 async function renderGame(roomId){
     const position=currentRoom.current_question;const phase=currentRoom.game_status;
@@ -279,20 +312,20 @@ async function renderGame(roomId){
     if(activeQuestionKey!==key){
         resetRound();
         if(phase==='finished'){
-            $('gamePhase').textContent='انتهت اللعبة';$('gameQuestion').textContent='يعطيكم العافية!';$('gameAnswerType').textContent='';$('questionProgress').textContent='النهاية';$('questionMeter').style.width='100%';$('finishedPanel').hidden=false;activeQuestionKey=key;return;
+            $('gamePhase').textContent='انتهت اللعبة';$('gameQuestion').textContent='يعطيكم العافية!';$('gameAnswerType').textContent='';$('gameAnswerType').hidden=true;$('questionProgress').textContent='النهاية';$('questionMeter').style.width='100%';$('finishedPanel').hidden=false;activeQuestionKey=key;renderFinal();return;
         }
         const {data,error,count}=await supabaseClient.from('room_questions').select('id,position,question_text,answer_type',{count:'exact'}).eq('room_id',roomId).order('position');
         if(error)throw error;if(currentRoom?.id!==roomId)return;
         const q=data.find(q=>q.position===position);if(!q)throw new Error('لم يتم العثور على السؤال الحالي');
         activeQuestion=q;activeQuestionKey=key;
-        $('gamePhase').textContent=phase==='revealing'?'عرض الإجابات':'دوركم تجاوبوا';$('gameQuestion').textContent=q.question_text;
-        $('questionProgress').textContent=`السؤال ${position} من ${count??data.length}`;$('gameAnswerType').textContent=TYPES[q.answer_type];
+        $('gamePhase').textContent=phase==='revealing'?'وقت التصويت':phase==='results'?'نتائج الجولة':'دوركم تجاوبوا';$('gameQuestion').textContent=q.question_text;
+        $('questionProgress').textContent=`السؤال ${position} من ${count??data.length}`;$('gameAnswerType').hidden=false;$('gameAnswerType').textContent=TYPES[q.answer_type];
         $('questionMeter').style.width=`${position/(count||data.length)*100}%`;
         $('answerChoice').hidden=q.answer_type!=='both';setAnswerMode(q.answer_type==='image'?'image':'text');
         $('nextQuestion').textContent=position===(count??data.length)?'إنهاء اللعبة ✓':'السؤال التالي ←';
         $('gameQuestion').focus({preventScroll:true});
     }
-    if(phase==='finished')return;
+    if(phase==='finished'){renderFinal();return;}
     const q=activeQuestion;
     const {data,error}=await supabaseClient.rpc('game_answer_progress',{p_room_id:roomId,p_question_id:q.id});
     if(error)throw error;if(currentRoom?.id!==roomId||activeQuestionKey!==key)return;
@@ -301,32 +334,55 @@ async function renderGame(roomId){
     $('answerMeter').style.width=`${data.total?Math.min(100,data.answered/data.total*100):0}%`;
     $('answerForm').hidden=phase!=='answering'||ownSubmitted;
     $('submittedPanel').hidden=phase!=='answering'||!ownSubmitted;
-    $('revealedPanel').hidden=phase!=='revealing';
-    $('roundControls').hidden=!isHost();$('revealAnswers').hidden=!isHost()||phase!=='answering';$('nextQuestion').hidden=!isHost()||phase!=='revealing';
+    $('revealedPanel').hidden=!['revealing','results'].includes(phase);
+    $('roundControls').hidden=!isHost();$('revealAnswers').hidden=!isHost()||phase!=='answering';$('closeVoting').hidden=!isHost()||phase!=='revealing';$('nextQuestion').hidden=!isHost()||phase!=='results';
     $('revealAnswers').textContent=data.answered>=data.total?'عرض الإجابات 🎉':'عرض الإجابات الآن';
     updateAnswerButton();
-    if(phase==='revealing')await renderRevealed(roomId,q.id,key);
+    if(['revealing','results'].includes(phase))await renderRevealed(roomId,q.id,key,phase);
 }
-async function renderRevealed(roomId,questionId,key){
-    const {data,error}=await supabaseClient.from('answers').select('id,player_id,answer_text,image_path').eq('room_id',roomId).eq('room_question_id',questionId).order('submitted_at');
-    if(error)throw error;if(activeQuestionKey!==key)return;
-    const signature=JSON.stringify([data,players.map(p=>[p.id,p.nickname])]);
+async function renderRevealed(roomId,questionId,key,phase){
+    const [answersResult,votesResult]=await Promise.all([
+      supabaseClient.from('answers').select('id,player_id,answer_text,image_path').eq('room_id',roomId).eq('room_question_id',questionId).order('submitted_at'),
+      supabaseClient.rpc('game_vote_progress',{p_room_id:roomId,p_question_id:questionId})]);
+    if(answersResult.error)throw answersResult.error;if(votesResult.error)throw votesResult.error;if(activeQuestionKey!==key)return;
+    const data=answersResult.data;voteProgress=votesResult.data;
+    const v=voteProgress;
+    $('revealedTitle').textContent=phase==='results'?'نتائج الجولة 🏅':'اختار إجابتك المفضلة!';
+    $('voteCount').textContent=phase==='results'?`${Object.values(v.counts||{}).reduce((a,b)=>a+b,0)} صوت`:`${v.voted} / ${v.eligible}`;
+    $('voteHint').textContent=phase==='results'?'كل صوت = نقطة واحدة.':v.my_vote?'تم تسجيل صوتك! استنّى النتائج.':v.can_vote?'صوت واحد فقط — ما بتقدر تصوّت لنفسك.':'ما في إجابة للاعب آخر حتى تصوّت إلها.';
+    $('closeVoting').textContent=v.voted>=v.eligible?'عرض النتائج 🎉':'إنهاء التصويت وعرض النتائج';
+    const signature=JSON.stringify([data,players.map(p=>[p.id,p.nickname]),v.my_vote,v.can_vote,v.counts,phase]);
     if(revealedSignature===signature)return;
-    const fragment=document.createDocumentFragment();
+    const fragment=document.createDocumentFragment();const max=Math.max(0,...Object.values(v.counts||{}));
     for(const a of data){
-        const card=element('article',undefined,'revealed-answer');
-        card.append(element('strong',players.find(p=>p.id===a.player_id)?.nickname||'لاعب'));
+        const card=element('article',undefined,'revealed-answer vote-card');
+        const own=a.player_id===currentPlayer.id, mine=v.my_vote===a.id;
+        card.append(element('strong',(phase==='results'?players.find(p=>p.id===a.player_id)?.nickname||'لاعب':own?'إجابتك':'إجابة لاعب')+(mine?' · صوتك ✓':'')));
         if(a.answer_text!==null)card.append(element('p',a.answer_text));
         else if(a.image_path){
             const result=await supabaseClient.storage.from(IMAGE_BUCKET).createSignedUrl(a.image_path,3600);
             if(result.error){card.append(element('small','تعذر تحميل الصورة.'));}
             else {const img=element('img');img.src=result.data.signedUrl;img.alt='إجابة بصورة';img.addEventListener('error',()=>{img.hidden=true;card.append(element('small','تعذر عرض الصورة.'));});card.append(img);}
         }
+        if(phase==='results'){
+            const points=v.counts?.[a.id]||0;card.append(element('span',`${points} صوت · +${points} نقطة`,'vote-points'));
+            if(max>0&&points===max){card.classList.add('round-winner');card.append(element('span','🏅 من الإجابات الفائزة','winner-tag'));}
+        }else{
+            const button=element('button',own?'إجابتك':mine?'تم التصويت ✓':'صوّت لهذه الإجابة','secondary vote-button');button.type='button';button.disabled=own||!!v.my_vote||!v.can_vote;button.addEventListener('click',()=>castVote(a.id));card.append(button);
+            if(mine)card.classList.add('voted-card');
+        }
         fragment.append(card);
     }
     if(!data.length)fragment.append(element('p','ما حدا أرسل إجابة بهالجولة.'));
     if(activeQuestionKey!==key)return;
     $('revealedAnswers').replaceChildren(fragment);revealedSignature=signature;
+}
+async function castVote(answerId){
+    if(busy||!activeQuestion||currentRoom?.game_status!=='revealing'||voteProgress?.my_vote)return;
+    setBusy(true);document.querySelectorAll('.vote-button').forEach(b=>b.disabled=true);
+    try{const {error}=await supabaseClient.rpc('cast_game_vote',{p_room_id:currentRoom.id,p_question_id:activeQuestion.id,p_answer_id:answerId});if(error)throw error;status();}
+    catch(error){report(error,'تعذر التصويت');}
+    finally{setBusy(false);revealedSignature=null;await refreshRoom();}
 }
 async function submitAnswer(event){
     event.preventDefault();if($('submitAnswer').disabled||!currentRoom||!activeQuestion)return;
@@ -356,12 +412,14 @@ async function submitAnswer(event){
 async function advanceRound(action){
     if(busy||answerBusy||!isHost()||!activeQuestion)return;
     if(action==='reveal'&&progress&&progress.answered<progress.total&&!window.confirm('لسه في لاعبين ما جاوبوا. متأكد بدك تعرض الإجابات؟'))return;
+    if(action==='score'&&(!voteProgress||(voteProgress.voted<voteProgress.eligible&&!window.confirm('لسه في لاعبين ما صوّتوا. بدك تنهي التصويت؟'))))return;
     setBusy(true);
     try{const {error}=await supabaseClient.rpc('advance_game_round',{p_room_id:currentRoom.id,p_question_id:activeQuestion.id,p_action:action});if(error)throw error;status();await refreshRoom();}
     catch(error){report(error,'تعذر تحديث الجولة');}finally{setBusy(false);}
 }
 function resetHome(){
-    unsubscribe();clearTimeout(copyTimer);resetRound();
+    unsubscribe();clearTimeout(copyTimer);resetRound();heartbeatAt=0;try{sessionStorage.removeItem(ROOM_SESSION);}catch{}
+    $('leaderboardPanel').hidden=true;
     currentRoom=null;currentPlayer=null;players=[];packs=null;selectedPack=null;customQuestions=[];activeQuestionKey=null;
     clearEditor();renderCustom();renderPacks();setMode('packs');$('hostSetup').hidden=true;$('gamePage').hidden=true;$('guestWaiting').hidden=true;
     $('lobbyPage').hidden=true;$('homePage').hidden=false;$('roomCode').value='';$('playersList').replaceChildren();status();
@@ -409,3 +467,12 @@ for(const event of ['dragleave','drop'])$('imageDrop').addEventListener(event,e=
 $('answerForm').addEventListener('submit',submitAnswer);
 $('revealAnswers').addEventListener('click',()=>advanceRound('reveal'));
 $('nextQuestion').addEventListener('click',()=>advanceRound('next'));
+
+$('closeVoting').addEventListener('click',()=>advanceRound('score'));
+$('playAgain').addEventListener('click',async()=>{
+    if(busy||!isHost()||currentRoom?.game_status!=='finished')return;
+    if(!window.confirm('بدكم تبدأوا لعبة جديدة؟ النقاط والإجابات السابقة رح تنحذف.'))return;
+    setBusy(true);try{const {error}=await supabaseClient.rpc('reset_finished_game',{p_room_id:currentRoom.id});if(error)throw error;status();await refreshRoom();}catch(error){report(error,'تعذر بدء لعبة جديدة');}finally{setBusy(false);}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentRoom){heartbeatAt=0;refreshRoom();}});
+restoreRoom();

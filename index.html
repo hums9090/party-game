@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main class="shell">
@@ -27,7 +27,7 @@
   <div class="lobby-grid">
     <aside class="sidebar">
       <section class="card invite"><span class="eyebrow">دعوة الأصحاب</span><h2>رمز الغرفة</h2><div id="displayRoomCode" class="room-code" dir="ltr">------</div><button id="copyCode" class="secondary">نسخ الرمز</button><small>شارك الرمز مع أي شخص بدك يلعب معك.</small></section>
-      <section class="card roster"><div class="section-line"><h2>اللاعبون</h2><span id="playerCount" class="pill" dir="ltr">0 / 12</span></div><div class="meter"><div id="playerMeter"></div></div><ul id="playersList" aria-live="polite"></ul></section>
+      <section class="card roster"><div class="section-line"><h2>اللاعبون</h2><span id="playerCount" class="pill" dir="ltr">0 / 12</span></div><div class="meter"><div id="playerMeter"></div></div><ul id="playersList" aria-live="polite"></ul></section><section id="leaderboardPanel" class="card leaderboard" hidden><div class="section-line"><h2>🏆 الترتيب</h2><span class="pill">النقاط</span></div><ol id="leaderboard"></ol></section>
     </aside>
     <div class="game-column">
       <section id="guestWaiting" class="card waiting" hidden><div class="orb" aria-hidden="true">✦</div><span class="eyebrow">أنت داخل الغرفة</span><h2>الجمعة قربت تبدأ!</h2><p>المضيف بجهّز الأسئلة. أول ما تبدأ اللعبة رح تظهر عندك تلقائياً.</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div></section>
@@ -52,13 +52,13 @@
         <button type="submit" id="submitAnswer" class="primary answer-submit" disabled>إرسال الإجابة ←</button><small>إجابتك رح تضل مخفية عن أصحابك لحد ما المضيف يعرضها.</small>
       </form>
       <div id="submittedPanel" class="game-notice submitted-panel" hidden><span class="success-icon" aria-hidden="true">✓</span><h3>تم إرسال إجابتك!</h3><p>استنّى باقي اللاعبين والمضيف.</p></div>
-      <div id="revealedPanel" class="revealed-panel" hidden><h3>إجابات أصحابك 🎉</h3><div id="revealedAnswers" class="revealed-answers"></div></div>
-      <div id="finishedPanel" class="game-notice" hidden><strong>خلصت كل الأسئلة! 🎉</strong><p>شكراً إنكم لعبتوا معنا.</p></div>
-      <div id="roundControls" class="round-controls" hidden><button id="revealAnswers" type="button" class="secondary" hidden>عرض الإجابات</button><button id="nextQuestion" type="button" class="primary" hidden>السؤال التالي ←</button></div></section>
+      <div id="revealedPanel" class="revealed-panel" hidden><div class="section-line"><h3 id="revealedTitle">اختار إجابتك المفضلة!</h3><span id="voteCount" class="pill" dir="ltr"></span></div><p id="voteHint" class="muted" role="status"></p><div id="revealedAnswers" class="revealed-answers"></div></div>
+      <div id="finishedPanel" class="final-results" hidden><span class="final-trophy" aria-hidden="true">🏆</span><h3 id="winnerNames"></h3><p id="winnerDetails" class="muted"></p><ol id="finalRanking" class="ranking"></ol><button id="playAgain" class="primary" type="button" hidden>نلعب مرة ثانية ↻</button><p id="replayHint" class="muted"></p></div>
+      <div id="roundControls" class="round-controls" hidden><button id="revealAnswers" type="button" class="secondary" hidden>عرض الإجابات</button><button id="closeVoting" type="button" class="primary" hidden>عرض النتائج ←</button><button id="nextQuestion" type="button" class="primary" hidden>السؤال التالي ←</button></div></section>
     </div>
   </div>
 </section>
 <p id="statusMessage" class="notice" role="status" aria-live="polite" hidden></p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script><script src="config.js"></script><script src="script.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script><script src="config.js"></script><script src="script.js?v=4"></script>
 </body></html>
