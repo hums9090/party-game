@@ -1,38 +1,42 @@
-YALLA NEL3AB! — Phase 2: game setup
+YALLA NEL3AB! — Phase 3: answering and revealing
 
-1. In Supabase SQL Editor, run 04_game_setup.sql in a NEW query after the
-   previous Phase 1 schema and sample package queries. It adds start_game()
-   and updates join_room() and leave_room(); it does not drop any tables.
-2. Back up the existing project. Replace index.html, style.css and script.js
-   with the versions in this folder. config.js is an unchanged copy of your
-   uploaded config; you can keep your existing config.js instead.
-3. Open index.html with VS Code Live Server or serve the folder over HTTP.
-4. In one browser create a room. In another browser, incognito window or
-   another device, join using the code. Two tabs in the same browser profile
-   usually share one Supabase anonymous session and will count as one player.
-5. Host: select a package and inspect its questions, or choose custom mode
-   and add/edit/delete/reorder questions. Start requires two players and at
-   least one question. Custom lists and packs have a maximum of 50 questions.
-6. Start the game. Both devices should show the same first question and
-   answer type. New guests cannot join after start; existing members can
-   rejoin using the room code and their original anonymous session.
+Upgrade from Phase 2:
+1. Supabase > SQL Editor > New query: copy and run 05_game_answers.sql.
+   It creates the private yalla-answers bucket (5 MiB, JPG/PNG/WEBP/GIF),
+   storage policies, answer visibility policy, RPCs and answer Realtime.
+   The Phase 1 tables and 04_game_setup.sql must already be installed.
+   04_game_setup.sql is included for reference; do not rerun it if installed.
+2. Back up your website files and replace index.html, style.css and script.js.
+   Keep your config.js; the included one is the original unchanged file.
+3. Reload with Live Server (Ctrl+F5), use a normal and an incognito browser,
+   create a fresh room, and select a pack with image and text questions.
+4. Click the large dashed upload area for picture questions. Select a picture,
+   preview it, and click إرسال الإجابة. Text questions have a text field;
+   mixed questions allow either a text answer or a picture.
+5. The counter updates through Realtime where permitted and a 5-second poll.
+   Once everyone answers, the host clicks عرض الإجابات. The host can reveal
+   earlier after confirming. All connected members see the results. Next
+   question or Finish is host-only. One answer per player per question.
 
-Database verification (SQL Editor):
-select code, game_status, current_question from public.rooms;
-select room_id, position, question_text, answer_type
-from public.room_questions order by room_id, position;
+The browser uploads images to private Storage; answers.image_path stores a
+path, not a public URL. RLS permits reading submitted images only to their
+submitter or members of the room after reveal. Short-lived signed links are
+used to display the results (valid for 1 hour). Anyone who obtains a signed
+link can use it until expiry. User-selected image MIME/size and preview are
+validated in the UI; bucket limits and RPC checks enforce server rules.
 
-Design choices: one package OR one custom list, text/image/either types,
-minimum 2 players. Custom questions remain local drafts until Start;
-refreshing or leaving before starting clears the draft. Realtime updates
-for room changes and player inserts/updates are supplemented by 5-second
-polling for deletes/missed events. Closing a browser does not automatically
-remove that player's database row; presence cleanup is a future step.
+Database test query (administrator only):
+select room_id, room_question_id, player_id, answer_text, image_path
+from public.answers order by submitted_at desc;
 
-Tested: JavaScript syntax and browser flow with a MOCK Supabase client:
-package selection, preview, custom add/edit/reorder, start and display,
-leave, guest-only waiting UI, and mobile layout. Live database execution
-and cross-device synchronization must be tested on your own Supabase project.
-Not included yet: answer submission, storage/image uploads, revealing answers,
-next question, scoring, or finishing game. To restart testing, have both
-players leave and create a new room.
+Tested locally: JavaScript syntax and mocked Chromium browser flow for file
+selection, invalid file rejection, preview/removal, upload, text/either,
+submission confirmation, counter, reveal, next, finish and mobile/guest
+controls. SQL has not been executed against your live Supabase project.
+
+Known limits: no scoring or automatic storage garbage collection. Leaving a
+room may remove answer rows through your existing cascade rules, but physical
+files remain. Failed/replaced uploads may also leave unused objects. Delete
+unused files through the Supabase Storage dashboard/API, not by deleting
+storage.objects rows directly. Existing browser-close player cleanup is still
+not implemented. No new sign-in screen or service-role key is needed.
