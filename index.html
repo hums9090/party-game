@@ -1,118 +1,49 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>يلا نلعب!</title>
-
-    <link rel="stylesheet" href="style.css">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17152c">
+<title>يلا نلعب! — جمعتنا أحلى</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-
-
-<main class="container">
-
-    <!-- HOME PAGE -->
-
-    <section id="homePage">
-
-        <header class="header">
-            <h1>يلا نلعب! 🎮</h1>
-            <p>اللعب أحلى مع أصحابك</p>
-        </header>
-
-        <section class="main-menu">
-
-            <div class="card">
-                <h2>🎉 أنشئ غرفة جديدة</h2>
-                <p>ابدأ لعبة وادعُ أصحابك</p>
-
-                <button id="createRoom">
-                    إنشاء غرفة
-                </button>
-            </div>
-
-            <div class="card">
-                <h2>👋 انضم لأصحابك</h2>
-                <p>عندك رمز غرفة؟ ادخل والعب معهم</p>
-
-                <input
-                    type="text"
-                    id="roomCode"
-                    placeholder="أدخل رمز الغرفة"
-                    maxlength="6"
-                >
-
-                <button id="joinRoom">
-                    انضمام للغرفة
-                </button>
-            </div>
-
-        </section>
-
-        <footer>
-            <p>بدون تسجيل دخول، فقط أنت وأصحابك ❤️</p>
-        </footer>
-
-    </section>
-
-
-    <!-- WAITING ROOM -->
-
-    <section id="lobbyPage" hidden>
-
-        <header class="header">
-            <h1>غرفتك جاهزة! 🎉</h1>
-            <p>شارك الرمز مع أصحابك</p>
-        </header>
-
-        <div class="card">
-
-            <p>رمز الغرفة</p>
-
-            <h1 id="displayRoomCode">------</h1>
-
-            <button id="copyCode">
-                نسخ رمز الغرفة
-            </button>
-
-        </div>
-
-        <div class="card">
-
-            <h2>👥 اللاعبين</h2>
-
-            <p id="playerCount">عدد اللاعبين: 0</p>
-
-            <ul id="playersList"></ul>
-
-        </div>
-
-        <p id="hostMessage"></p>
-
-        <button id="leaveRoom">
-            مغادرة الغرفة
-        </button>
-
-    </section>
-
-
-    <p id="statusMessage" role="status"></p>
-
+<main class="shell">
+<header class="topbar"><div class="brand"><span class="brand-icon" aria-hidden="true">✦</span><span>يلا نلعب<span class="accent">!</span></span></div><span class="top-note">اللعب أحلى مع أصحابك</span></header>
+<section id="homePage">
+  <div class="hero"><span class="eyebrow">جمعة · ضحك · تحديات</span><h1>كل جمعة إلها <span>حكاية!</span></h1><p>أسئلة وصور وضحك من القلب. اجمع أصحابك وخلّوا الباقي علينا.</p></div>
+  <div class="card identity"><label for="nickname">شو اسمك؟</label><input id="nickname" maxlength="20" placeholder="اكتب اسمك أو لقبك" autocomplete="nickname" required><small>هذا الاسم رح يظهر لأصحابك داخل الغرفة.</small></div>
+  <div class="home-grid">
+    <article class="card action-card create-card"><span class="tile-icon" aria-hidden="true">✦</span><h2>ابدأ جمعة جديدة</h2><p>أنشئ غرفة، اختار أسئلتك وادعُ أصحابك.</p><button id="createRoom" class="primary">إنشاء غرفة <span aria-hidden="true">←</span></button></article>
+    <form id="joinForm" class="card action-card"><span class="tile-icon mint" aria-hidden="true">↗</span><h2>انضم للجمعة</h2><p>عندك رمز؟ أصحابك بستنّوك.</p><label for="roomCode" class="sr-only">رمز الغرفة</label><input id="roomCode" maxlength="6" placeholder="ABC123" dir="ltr" autocomplete="off" spellcheck="false" required pattern="[A-Za-z0-9]{6}"><button id="joinRoom" type="submit" class="secondary">انضمام للغرفة</button></form>
+  </div>
+  <footer>بدون حسابات أو كلمات مرور · حتى 12 لاعباً</footer>
+</section>
+<section id="lobbyPage" hidden>
+  <div class="page-heading"><div><span class="eyebrow" id="connectionState">جاري الاتصال…</span><h1 id="lobbyTitle">غرفة اللعب</h1><p id="hostMessage">جهّزوا حالكم!</p></div><button id="leaveRoom" class="quiet danger">مغادرة الغرفة</button></div>
+  <div class="lobby-grid">
+    <aside class="sidebar">
+      <section class="card invite"><span class="eyebrow">دعوة الأصحاب</span><h2>رمز الغرفة</h2><div id="displayRoomCode" class="room-code" dir="ltr">------</div><button id="copyCode" class="secondary">نسخ الرمز</button><small>شارك الرمز مع أي شخص بدك يلعب معك.</small></section>
+      <section class="card roster"><div class="section-line"><h2>اللاعبون</h2><span id="playerCount" class="pill" dir="ltr">0 / 12</span></div><div class="meter"><div id="playerMeter"></div></div><ul id="playersList" aria-live="polite"></ul></section>
+    </aside>
+    <div class="game-column">
+      <section id="guestWaiting" class="card waiting" hidden><div class="orb" aria-hidden="true">✦</div><span class="eyebrow">أنت داخل الغرفة</span><h2>الجمعة قربت تبدأ!</h2><p>المضيف بجهّز الأسئلة. أول ما تبدأ اللعبة رح تظهر عندك تلقائياً.</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div></section>
+      <section id="hostSetup" class="card setup" hidden>
+        <div class="section-line"><div><span class="eyebrow">إعداد اللعبة</span><h2>كيف بدكم تلعبوا؟</h2></div><span class="pill host-pill">👑 المضيف</span></div>
+        <p class="muted">اختار باقة جاهزة أو حضّر أسئلة من عندك.</p>
+        <div class="mode-switch" role="group" aria-label="مصدر الأسئلة"><button id="packMode" class="mode active" aria-pressed="true" type="button">📦 باقات جاهزة</button><button id="customMode" class="mode" aria-pressed="false" type="button">✎ أسئلتي الخاصة</button></div>
+        <div id="packPanel"><div class="section-line subhead"><h3>اختار باقة</h3><button id="reloadPacks" class="quiet" type="button" hidden>إعادة المحاولة</button></div><div id="packsList" class="pack-grid" role="group" aria-label="باقات الأسئلة"></div><p id="packStatus" class="muted" role="status"></p><div id="packPreview" class="preview" hidden><h3>نظرة على الأسئلة</h3><ol id="previewList"></ol></div></div>
+        <div id="customPanel" hidden><form id="questionForm" class="question-form"><label for="questionText">السؤال</label><textarea id="questionText" rows="3" maxlength="500" required placeholder="مثلاً: شو أغرب موقف صار معك؟"></textarea><div class="count" id="charCount" dir="ltr">0 / 500</div><fieldset><legend>نوع الإجابة</legend><div class="type-grid"><label class="type-option"><input type="radio" name="answerType" value="text" checked><span>📝 نص</span></label><label class="type-option"><input type="radio" name="answerType" value="image"><span>📷 صورة</span></label><label class="type-option"><input type="radio" name="answerType" value="both"><span>✨ نص أو صورة</span></label></div></fieldset><div class="form-actions"><button id="addQuestion" class="secondary" type="submit">+ إضافة السؤال</button><button id="cancelEdit" class="quiet" type="button" hidden>إلغاء التعديل</button></div></form><div class="section-line subhead"><h3>قائمة أسئلتك</h3><span id="customCount" class="pill" dir="ltr">0 / 50</span></div><ol id="customList" class="custom-list"></ol></div>
+        <div class="start-bar"><div><strong id="selectionSummary">اختار الأسئلة أولاً</strong><small id="startHint">يلزم وجود لاعبين على الأقل.</small></div><button id="startGame" class="primary" disabled>ابدأ اللعبة ←</button></div>
+      </section>
+      <section id="gamePage" class="card game" hidden><span class="eyebrow" id="gamePhase">اللعبة بدأت!</span><div class="section-line"><span id="questionProgress" class="pill"></span><span id="gameAnswerType" class="pill"></span></div><div class="meter"><div id="questionMeter"></div></div><h2 id="gameQuestion" tabindex="-1"></h2><div class="game-notice"><strong>الأسئلة صارت مباشرة!</strong><p>إرسال الإجابات وعرضها رح ينضافوا في المرحلة القادمة.</p></div></section>
+    </div>
+  </div>
+</section>
+<p id="statusMessage" class="notice" role="status" aria-live="polite" hidden></p>
 </main>
-
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script>
-    <script src="config.js"></script>
-    <script src="script.js"></script>
-
-</body>
-</html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script><script src="config.js"></script><script src="script.js"></script>
+</body></html>
