@@ -1,0 +1,119 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Tajawal', sans-serif;
+    background: #17152c;
+    color: white;
+
+    min-height: 100vh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 750px;
+    text-align: center;
+}
+
+.header {
+    margin-bottom: 45px;
+}
+
+.header h1 {
+    font-size: 48px;
+    font-weight: 800;
+    color: #c9a7ff;
+}
+
+.header p {
+    color: #b9b4cb;
+    font-size: 18px;
+    margin-top: 8px;
+}
+
+.main-menu {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+
+.card {
+    background: #25223e;
+    padding: 30px 20px;
+    border-radius: 20px;
+    border: 1px solid #393353;
+}
+
+.card h2 {
+    font-size: 22px;
+    margin-bottom: 12px;
+}
+
+.card p {
+    color: #b9b4cb;
+    margin-bottom: 20px;
+}
+
+button, input {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    font-family: inherit;
+    font-size: 16px;
+}
+
+button {
+    background: #9275ff;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: #a58cff;
+    transform: translateY(-2px);
+}
+
+input {
+    background: #393553;
+    color: white;
+    margin-bottom: 12px;
+    text-align: center;
+}
+
+input::placeholder {
+    color: #b9b4cb;
+}
+
+footer {
+    margin-top: 35px;
+    color: #9992ae;
+}
+
+.card { margin-bottom: 20px; }
+#playersList { list-style: none; }
+#playersList li { background: #393553; padding: 10px; border-radius: 10px; margin-bottom: 8px; }
+#statusMessage { margin-top: 15px; color: #b9b4cb; }
+#hostMessage { margin: 15px 0; }
+
+@media (max-width: 550px) {
+    .main-menu {
+        grid-template-columns: 1fr;
+    }
+
+    .header h1 {
+        font-size: 38px;
+    }
+}
